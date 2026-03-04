@@ -1,0 +1,95 @@
+assignment8
+
+// 1) Explicit collection "books" with validator (title non-empty)
+db.createCollection("books", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["title"],
+      properties: {
+        title: { bsonType: "string", minLength: 1 }
+      }
+    }
+  }
+})
+
+// 2) Implicit collection by inserting into "authors"
+db.authors.insertOne({ name: "Author1", nationality: "British" })
+
+// 3) Capped collection logs size 1MB
+db.createCollection("logs", { capped: true, size: 1024 * 1024 })
+
+// 4) Index on books.title
+db.books.createIndex({ title: 1 })
+
+// 5) Insert one book
+db.books.insertOne({
+  title: "Book1",
+  author: "Ali",
+  year: 1937,
+  genres: ["Fantasy", "Adventure"]
+})
+
+// 6) Insert multiple books (>=3)
+db.books.insertMany([
+  { title: "Future", author: "George Orwell", year: 2020, genres: ["Science Fiction"] },
+  { title: "To Kill a Mockingbird", author: "Harper Lee", year: 1960, genres: ["Classic", "Fiction"] },
+  { title: "Brave New World", author: "Aldous Huxley", year: 2006, genres: ["Dystopian", "Science Fiction"] }
+])
+
+// 7) Insert log (use a real book _id)
+const b = db.books.findOne({ title: "Future" })
+db.logs.insertOne({ book_id: b._id, action: "borrowed", at: new Date() })
+
+// 8) Update book "Future" year => 2022
+db.books.updateOne({ title: "Future" }, { $set: { year: 2022 } })
+
+// 9) Find book "Brave New World"
+db.books.findOne({ title: "Brave New World" })
+
+// 10) Books between 1990 and 2010
+db.books.find({ year: { $gte: 1990, $lte: 2010 } })
+
+// 11) Genre includes "Science Fiction"
+db.books.find({ genres: "Science Fiction" })
+
+// 12) Skip 2, limit 3, sort year desc
+db.books.find({}).sort({ year: -1 }).skip(2).limit(3)
+
+// 13) year stored as integer
+db.books.find({ year: { $type: "int" } })
+
+// 14) genres does NOT include Horror or Science Fiction
+db.books.find({ genres: { $nin: ["Horror", "Science Fiction"] } })
+
+// 15) Delete all books before 2000
+db.books.deleteMany({ year: { $lt: 2000 } })
+
+// 16) Aggregate: year > 2000 sort desc
+db.books.aggregate([
+  { $match: { year: { $gt: 2000 } } },
+  { $sort: { year: -1 } }
+])
+
+// 17) Aggregate: year > 2000 project title/author/year
+db.books.aggregate([
+  { $match: { year: { $gt: 2000 } } },
+  { $project: { _id: 0, title: 1, author: 1, year: 1 } }
+])
+
+// 18) Aggregate: unwind genres
+db.books.aggregate([
+  { $unwind: "$genres" }
+])
+
+// 19) Aggregate: lookup books with logs
+db.books.aggregate([
+  {
+    $lookup: {
+      from: "logs",
+      localField: "_id",
+      foreignField: "book_id",
+      as: "logs"
+    }
+  }
+])
